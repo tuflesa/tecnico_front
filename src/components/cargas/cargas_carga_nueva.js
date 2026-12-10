@@ -134,9 +134,9 @@ const CargasNuevaModal = ({ show, onHide, onCreada }) => {
                     <Row>
                         <Col md={6}>
                             <Form.Group controlId="nc_remolque">
-                                <Form.Label>Remolque *</Form.Label>
+                                <Form.Label>Remolque</Form.Label>
                                 <Form.Control type="text" name="remolque" maxLength={20}
-                                              value={datos.remolque} onChange={handleChange} required />
+                                              value={datos.remolque} onChange={handleChange} />
                             </Form.Group>
                         </Col>
                         <Col md={6}>

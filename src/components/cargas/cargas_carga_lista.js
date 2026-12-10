@@ -24,7 +24,7 @@ const obtenerDestrezas = (user) => {
     });
 };
 
-// El serializer ya devuelve las fechas formateadas (dd-mm-aaaa y hh:mm)
+// El serializer ya devuelve las fechas formateadas
 const formatoFecha = (valor) => valor || '';
 //const formatoFechaHora = (valor) => valor || '';
 const formatoHora = (valor) => valor || '';
@@ -48,6 +48,13 @@ const TERMINADO = 5;          // Situación: Terminado
 const ESTADO_TERMINADO = 2;   // Estado de la carga: terminado
 
 const tieneBruto = (c) => Number.isInteger(parseInt(c.bruto));
+const esTerminadoSit = (s) => s && (s.id === TERMINADO || normaliza(s.nombre_situacion) === 'terminado');
+
+const esPrevisto = (s) => s && (s.id === 1 || normaliza(s.nombre_situacion) === 'previsto');
+
+const estiloBadge = (s) => esPrevisto(s)
+    ? { backgroundColor: 'transparent', color: '#000' }
+    : { backgroundColor: s.color, color: '#fff' };
 
 const CargasLista = () => {
     const [token] = useCookies(['tec-token']);
@@ -93,7 +100,7 @@ const CargasLista = () => {
     const abrirPesar = (id) => { setCargaSel(id); setShowPesar(true); };
     const abrirEditar = (id) => { setCargaEditarSel(id); setShowEditar(true); };
 
-    // Si el usuario no debe tener varias destrezas pero si por error las tiene, manda la primera de esta lista
+    // El usuario no debe tener varias destrezas pero si por error las tiene, manda la primera de esta lista
     const destrezaOrden = ['oficina', 'oficina_2', 'almacen', 'bascula'].find(d => destrezas.includes(d));
     const ordenSituacion = destrezaOrden ? ORDEN_SITUACION[destrezaOrden].join(',') : '';
 
@@ -199,7 +206,7 @@ const CargasLista = () => {
         const docEntregada = campo === 'documentacion_entregada' ? nuevoValor : !!c.documentacion_entregada;
         const albaran = campo === 'albaran_agencia' ? nuevoValor : !!c.albaran_agencia;
 
-        // Tipo 1: hacen falta los dos checks. Resto de tipos: solo la documentación
+        // Tipo 1: hacen falta los dos checks documentación y albarán. Resto de tipos: solo la documentación
         const checksCompletos = docEntregada && (c.tipo_carga !== 1 || albaran);
         const terminada = tieneBruto(c) && checksCompletos;
         if (terminada) {
@@ -230,8 +237,8 @@ const CargasLista = () => {
         const formData = new FormData();
         formData.append('archivo', archivo);
 
-        // Con tara, matrícula y remolque, al subir el documento pasa a OK
-        const listaParaCargar = c.tara && c.matricula && c.remolque;
+        // Con tara y remolque, al subir el documento pasa a OK
+        const listaParaCargar = c.tara && c.remolque;
         if (listaParaCargar) formData.append('situacion', PARA_CARGAR);
 
         axios.patch(BACKEND_SERVER + `/api/cargas/carga/${c.id}/`, formData, {
@@ -252,6 +259,11 @@ const CargasLista = () => {
     const cargasMostradas = cargas || [];
     const hayAlbaranAgencia = verChecks && cargasMostradas.some(c => c.tipo_carga === 1);
 
+    const colorFondoFila = (s) => {
+        if (!s || esPrevisto(s) || !/^#[0-9a-f]{6}$/i.test(s.color)) return undefined;
+        return s.color + '33';
+    };
+
     return (
         <Container fluid>
             <Row className="justify-content-center">
@@ -268,7 +280,7 @@ const CargasLista = () => {
                             <PlusCircle className="mr-1" /> Nueva carga
                         </Button>}
                 </div>
-                <Table striped bordered hover size="sm" responsive>
+                <Table bordered hover size="sm" responsive>
                     <thead>
                         <tr>
                             <th>Fecha prevista</th>
@@ -295,7 +307,7 @@ const CargasLista = () => {
                         {cargasMostradas.map( c => {
                             const peso = parseInt(c.bruto)>parseInt(c.tara) ? c.bruto - c.tara : null;
                             return (
-                                <tr key={c.id}>
+                                <tr key={c.id} style={{ backgroundColor: colorFondoFila(c.situacion) }}>
                                     <td>{formatoFecha(c.fecha_prevista)}</td>
                                     <td>{c.cliente}</td>
                                     <td>{c.destino}</td>
@@ -319,7 +331,7 @@ const CargasLista = () => {
                                     <td>{c.puerta}</td>
                                     <td>
                                         {c.situacion &&
-                                            <Badge style={{ backgroundColor: c.situacion.color, color: '#fff' }}>
+                                            <Badge style={estiloBadge(c.situacion)}>
                                                 {c.situacion.nombre_situacion}
                                             </Badge>}
                                     </td>
@@ -328,7 +340,7 @@ const CargasLista = () => {
                                             <Form.Check
                                                 type="checkbox"
                                                 checked={!!c.documentacion_entregada}
-                                                disabled={!tieneBruto(c)}
+                                                disabled={!tieneBruto(c) || esTerminadoSit(c.situacion)}
                                                 onChange={() => cambiarCheck(c, 'documentacion_entregada')} />
                                         </td>}
                                     {hayAlbaranAgencia &&
@@ -337,7 +349,7 @@ const CargasLista = () => {
                                                 <Form.Check
                                                     type="checkbox"
                                                     checked={!!c.albaran_agencia}
-                                                    disabled={!tieneBruto(c)}
+                                                    disabled={!tieneBruto(c) || esTerminadoSit(c.situacion)}
                                                     onChange={() => cambiarCheck(c, 'albaran_agencia')} />}
                                         </td>}  
                                     {(verAcciones || verArchivo) &&

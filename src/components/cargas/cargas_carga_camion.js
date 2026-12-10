@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Modal, Row, Col, Form, Button, Alert } from 'react-bootstrap';
+import { Modal, Row, Col, Form, Button } from 'react-bootstrap';
 import axios from 'axios';
 import { useCookies } from 'react-cookie';
 import { BACKEND_SERVER } from '../../constantes';
-import { exit } from 'process';
 
 const datosIniciales = {
     id: null,
     empresa: '',
-    cliente:'',
+    cliente: '',
     matricula: '',
     remolque: '',
     agencia: '',
@@ -20,29 +19,54 @@ const datosIniciales = {
     bruto: '',
     fecha_salida: '',
     observaciones: '',
-    fecha_salida: '',
     vehiculo_validado: false,
     documento_carga: false,
 };
 const pad = (n) => String(n).padStart(2, '0');
 
-const PREVISTO = 1; // Previsto
 const SITUACION_NA = 2; // N.A.
-const PARA_CARGAR = 3; //OK
+const PARA_CARGAR = 3; // OK
 const SITUACION_PEND_DOCUMENTACION = 4; // Pendiente Documentación
 
 const CargaPesar = ({ show, handleClose, cargaId, onActualizada, esAdminOficina }) => {
     const [token] = useCookies(['tec-token']);
     const [empresas, setEmpresas] = useState([]);
     const [agencias, setAgencias] = useState([]);
+    const [basculas, setBasculas] = useState([]);
+    const [basculaId, setBasculaId] = useState('');
+    const [peso, setPeso] = useState(null); // null = sin lectura
     const [datos, setDatos] = useState(datosIniciales);
+    const [original, setOriginal] = useState({ tara: '', bruto: '' }); //para pesar tara o bruto según corresponda
 
     const headers = { 'Authorization': `token ${token['tec-token']}` };
-    const [original, setOriginal] = useState({ tara: '', bruto: '' });
 
     const vehiculoBloqueado = datos.vehiculo_validado && !esAdminOficina;
 
-    // Listas de empresas y agencias (una sola vez)
+    // ---- Báscula ----
+    const basculasEmpresa = basculas.filter(b => b.empresa === parseInt(datos.empresa));
+    const basculaSel = basculasEmpresa.find(b => b.id === parseInt(basculaId));
+    const urlBascula = basculaSel && basculaSel.url ? basculaSel.url : '';
+    const esAutomatica = !!urlBascula;
+
+    // La báscula rellena tara si aún no hay, si no rellena bruto
+    const campoAuto = original.tara === '' ? 'tara'
+                    : original.bruto === '' ? 'bruto'
+                    : null;
+    const lecturaActiva = esAutomatica && peso !== null && campoAuto !== null;
+
+    const neto = parseInt(datos.bruto) > parseInt(datos.tara)
+        ? parseInt(datos.bruto) - parseInt(datos.tara)
+        : '';
+
+    // Basculas de la empresa
+    useEffect(() => {
+        if (basculaId !== '' && !basculasEmpresa.some(b => b.id === parseInt(basculaId))) {
+            setBasculaId('');
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [basculas, datos.empresa]);
+
+    // Listas de empresas, agencias y básculas (una sola vez)
     useEffect(() => {
         axios.get(BACKEND_SERVER + '/api/estructura/empresa/', { headers })
         .then(res => setEmpresas(res.data))
@@ -51,16 +75,32 @@ const CargaPesar = ({ show, handleClose, cargaId, onActualizada, esAdminOficina 
         axios.get(BACKEND_SERVER + '/api/cargas/agencia/', { headers })
         .then(res => setAgencias(res.data))
         .catch(err => console.log(err));
+
+        axios.get(BACKEND_SERVER + '/api/cargas/bascula/', { headers })
+        .then(res => setBasculas(res.data))
+        .catch(err => console.log(err));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token]);
+
+    // Se elige la primera bascual de la empresa
+    useEffect(() => {
+        if (basculasEmpresa.length === 0) {
+            if (basculaId !== '') setBasculaId('');
+            return;
+        }
+        if (!basculasEmpresa.some(b => b.id === parseInt(basculaId))) {
+            setBasculaId(String(basculasEmpresa[0].id));
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [basculas, datos.empresa]);
 
     // Datos de la carga: se cargan cada vez que se abre el modal
     useEffect(() => {
         if (!show || !cargaId) return;
-        axios.get(BACKEND_SERVER + `/api/cargas/carga/${cargaId}`, { headers })
+        setPeso(null);
+        axios.get(BACKEND_SERVER + `/api/cargas/carga/${cargaId}/`, { headers })
         .then(res => {
             const d = res.data;
-            console.log('RECIBIMOS EN RES.DATA',res.data);
             setDatos({
                 id: d.id,
                 empresa: d.empresa ?? '',
@@ -78,7 +118,7 @@ const CargaPesar = ({ show, handleClose, cargaId, onActualizada, esAdminOficina 
                 cliente: d.cliente ?? '',
                 observaciones: d.observaciones ?? '',
                 vehiculo_validado: !!d.vehiculo_validado,
-                documento_carga: d.archivo? true: false,
+                documento_carga: d.archivo ? true : false,
             });
             setOriginal({
                 tara: Number.isInteger(parseInt(d.tara)) ? d.tara : '',
@@ -88,6 +128,40 @@ const CargaPesar = ({ show, handleClose, cargaId, onActualizada, esAdminOficina 
         .catch(err => console.log(err));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [show, cargaId, token]);
+
+    // Lectura de la báscula con url, solo con el modal abierto
+    useEffect(() => {
+        if (!show || !urlBascula) {
+            setPeso(null);
+            return;
+        }
+        let activo = true;
+        let enCurso = false;
+
+        const leer = () => {
+            if (enCurso) return; // para no solapar peticiones
+            enCurso = true;
+            axios.get(urlBascula, { timeout: 800 })   // sin cabecera de Authorization?
+            .then(res => {
+                if (!activo) return;
+                const p = parseInt(res.data.peso);
+                setPeso(Number.isInteger(p) ? p : null);
+            })
+            .catch(() => { if (activo) setPeso(null); })
+            .finally(() => { enCurso = false; });
+        };
+
+        leer();
+        const id = setInterval(leer, 1000);
+        return () => { activo = false; clearInterval(id); };
+    }, [show, urlBascula]);
+
+    // Pinta el valor en el campo que toca tara o bruto
+    useEffect(() => {
+        if (lecturaActiva) {
+            setDatos(prev => ({ ...prev, [campoAuto]: peso }));
+        }
+    }, [peso, lecturaActiva, campoAuto]);
 
     const handleInputChange = (event) => {
         setDatos({
@@ -109,7 +183,7 @@ const CargaPesar = ({ show, handleClose, cargaId, onActualizada, esAdminOficina 
             alert('El peso bruto no puede ser menor que la tara.');
             return;
         }
-        
+
         const cambios = {
             empresa: datos.empresa,
             matricula: datos.matricula,
@@ -121,19 +195,19 @@ const CargaPesar = ({ show, handleClose, cargaId, onActualizada, esAdminOficina 
             tara: datos.tara,
             destino: datos.destino,
             bruto: datos.bruto ? datos.bruto : null,
-            neto: datos.neto ? datos.neto : null,
+            neto: neto !== '' ? neto : null,
             fecha_salida: datos.fecha_salida || (brutoNuevo ? ahora.toISOString() : null),
             observaciones: datos.observaciones,
         };
 
         // Si se apuntan tara y bruto a la vez, manda el bruto (el paso más avanzado)
         // Cambios de estado según nuestros datos
-        if (taraNueva && datos.documento_carga ===true && cambios.matricula && cambios.remolque) cambios.situacion = PARA_CARGAR;
-        else if (brutoNuevo && cambios.tara && cambios.matricula && cambios.remolque && datos.documento_carga) cambios.situacion = SITUACION_PEND_DOCUMENTACION;
-        else if (cambios.bruto && cambios.tara && cambios.matricula && cambios.remolque && datos.documento_carga) cambios.situacion = SITUACION_PEND_DOCUMENTACION;
-        else if (cambios.tara && cambios.matricula && cambios.remolque && !cambios.bruto && datos.documento_carga) cambios.situacion = PARA_CARGAR;
-        else if (taraNueva && cambios.matricula && cambios.remolque) cambios.situacion = SITUACION_NA;
-        else if (cambios.tara && cambios.matricula && cambios.remolque && !cambios.bruto) cambios.situacion = SITUACION_NA;
+        if (taraNueva && datos.documento_carga ===true && cambios.remolque) cambios.situacion = PARA_CARGAR;
+        else if (brutoNuevo && cambios.tara && cambios.remolque && datos.documento_carga) cambios.situacion = SITUACION_PEND_DOCUMENTACION;
+        else if (cambios.bruto && cambios.tara && cambios.remolque && datos.documento_carga) cambios.situacion = SITUACION_PEND_DOCUMENTACION;
+        else if (cambios.tara && cambios.remolque && !cambios.bruto && datos.documento_carga) cambios.situacion = PARA_CARGAR;
+        else if (taraNueva && cambios.remolque) cambios.situacion = SITUACION_NA;
+        else if (cambios.tara && cambios.remolque && !cambios.bruto) cambios.situacion = SITUACION_NA;
 
         axios.put(BACKEND_SERVER + `/api/cargas/carga/${datos.id}/`, cambios, { headers })
         .then(() => {
@@ -218,7 +292,7 @@ const CargaPesar = ({ show, handleClose, cargaId, onActualizada, esAdminOficina 
                                 <Form.Label>Matrícula</Form.Label>
                                 <Form.Control type="text" name="matricula"
                                     value={datos.matricula} onChange={handleInputChange}
-                                    placeholder="Matrícula" disabled={vehiculoBloqueado}/>
+                                    placeholder="Matrícula" disabled={vehiculoBloqueado} />
                             </Form.Group>
                         </Col>
                         <Col md={6}>
@@ -247,7 +321,7 @@ const CargaPesar = ({ show, handleClose, cargaId, onActualizada, esAdminOficina 
                             <Form.Group controlId="hora_entrada">
                                 <Form.Label>Hora entrada</Form.Label>
                                 <Form.Control type="text" name="hora_entrada"
-                                    value={datos.hora_entrada} readOnly />
+                                    value={datos.hora_entrada ? datos.hora_entrada.slice(0, 5) : ''} readOnly />
                             </Form.Group>
                         </Col>
                     </Row>
@@ -275,12 +349,35 @@ const CargaPesar = ({ show, handleClose, cargaId, onActualizada, esAdminOficina 
                     {/* --- Pesos --- */}
                     <h6 className="text-muted mb-3">Pesos (kg)</h6>
                     <Row>
+                        <Col md={6}>
+                            <Form.Group controlId="bascula">
+                                <Form.Label>Báscula</Form.Label>
+                                <Form.Control as="select" value={basculaId}
+                                    onChange={e => setBasculaId(e.target.value)}>
+                                    {basculasEmpresa.length === 0 && <option value="">Sin básculas</option>}
+                                    {basculasEmpresa.map(b => (
+                                        <option key={b.id} value={b.id}>{b.nombre}</option>
+                                    ))}
+                                </Form.Control>
+                            </Form.Group>
+                        </Col>
+                        {esAutomatica &&
+                            <Col md={6}>
+                                <Form.Group controlId="lectura">
+                                    <Form.Label>Lectura de la báscula</Form.Label>
+                                    <Form.Control type="text" disabled
+                                        value={peso !== null ? peso : 'Sin lectura'} />
+                                </Form.Group>
+                            </Col>}
+                    </Row>
+                    <Row>
                         <Col md={4}>
                             <Form.Group controlId="tara">
                                 <Form.Label>Tara</Form.Label>
                                 <Form.Control type="text" name="tara"
                                     value={datos.tara} onChange={handleInputChange}
-                                    placeholder="Tara" required />
+                                    placeholder="Tara" required
+                                    disabled={lecturaActiva && campoAuto === 'tara'} />
                             </Form.Group>
                         </Col>
                         <Col md={4}>
@@ -288,13 +385,14 @@ const CargaPesar = ({ show, handleClose, cargaId, onActualizada, esAdminOficina 
                                 <Form.Label>Bruto</Form.Label>
                                 <Form.Control type="text" name="bruto"
                                     value={datos.bruto} onChange={handleInputChange}
-                                    placeholder="Bruto" />
+                                    placeholder="Bruto"
+                                    disabled={lecturaActiva && campoAuto === 'bruto'} />
                             </Form.Group>
                         </Col>
                         <Col md={4}>
                             <Form.Group controlId="neto">
                                 <Form.Label>Neto</Form.Label>
-                                <Form.Control type="text" value={datos.neto} placeholder="Neto" disabled />
+                                <Form.Control type="text" value={neto} placeholder="Neto" disabled />
                             </Form.Group>
                         </Col>
                     </Row>

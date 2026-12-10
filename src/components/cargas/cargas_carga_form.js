@@ -49,7 +49,7 @@ const CargaForm = ({ carga }) => {
     },[token]);
 
     useEffect(()=>{
-        if (basculas !== []) {
+        if (basculas !== '') {
             const b_filter = basculas.filter(bascula => bascula.empresa === parseInt(datos.empresa));
             console.log(b_filter);
             setBasculasEmpresa(b_filter);
