@@ -287,6 +287,7 @@ const CargasLista = () => {
                             <th>Cliente</th>
                             <th>Destino</th>
                             <th>Agencia</th>
+                            <th>Teléfono</th>
                             <th>Matrícula</th>
                             <th>Remolque</th>
                             <th>Fecha entrada</th>
@@ -296,7 +297,7 @@ const CargasLista = () => {
                             <th>Hora salida</th>
                             <th>Bruto</th>
                             <th>Peso</th>
-                            <th>Puerta</th>
+                            {/* <th>Puerta</th> */}
                             <th>Situación</th>
                             {verChecks && <th className="text-center">Doc. entregada</th>}
                             {hayAlbaranAgencia && <th className="text-center">Albarán agencia</th>}
@@ -312,6 +313,7 @@ const CargasLista = () => {
                                     <td>{c.cliente}</td>
                                     <td>{c.destino}</td>
                                     <td>{c.agencia && c.agencia.nombre}</td>
+                                    <td>{c.telefono}</td>
                                     <td
                                         onClick={matriculaEsBoton ? () => abrirPesar(c.id) : undefined}
                                         style={matriculaEsBoton ? { cursor: 'pointer' } : undefined}
@@ -328,7 +330,7 @@ const CargasLista = () => {
                                     <td>{horaSalida(c.fecha_salida)}</td>
                                     <td>{c.bruto}</td>
                                     <td>{peso}</td>
-                                    <td>{c.puerta}</td>
+                                    {/* <td>{c.puerta}</td> */}
                                     <td>
                                         {c.situacion &&
                                             <Badge style={estiloBadge(c.situacion)}>

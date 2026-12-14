@@ -40,6 +40,8 @@ const SITUACION_PEND_DOCUMENTACION = 4; // Pendiente Documentación
 const PARA_CARGAR = 3; //OK
 const PREVISTO = 1; //PREVISTO SIN TARA
 
+const urlArchivo = (ruta) => /^https?:\/\//.test(ruta) ? ruta : BACKEND_SERVER + ruta;
+
 const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
     const [token] = useCookies(['tec-token']);
     const [empresas, setEmpresas] = useState([]);
@@ -47,6 +49,8 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
     const [datos, setDatos] = useState(datosIniciales);
     const [error, setError] = useState(null);
     const [original, setOriginal] = useState({ tara: '', bruto: '' });
+
+    const [archivoUrl, setArchivoUrl] = useState(null);
 
     const headers = { 'Authorization': `token ${token['tec-token']}` };
 
@@ -66,6 +70,7 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
     useEffect(() => {
         if (!show || !cargaId) return;
         setDatos(datosIniciales);   // evita ver un instante los datos de la carga anterior
+        setArchivoUrl(null);
         setError(null);
         axios.get(BACKEND_SERVER + `/api/cargas/carga/${cargaId}`, { headers })
         .then(res => {
@@ -91,6 +96,7 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
                 tara: Number.isInteger(parseInt(d.tara)) ? d.tara : '',
                 bruto: Number.isInteger(parseInt(d.bruto)) ? d.bruto : ''
             });
+            setArchivoUrl(d.archivo ? urlArchivo(d.archivo) : null);
         })
         .catch(err => console.log(err));
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -242,7 +248,7 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
                                 <Form.Label>Remolque</Form.Label>
                                 <Form.Control type="text" name="remolque" maxLength={20}
                                     value={datos.remolque} onChange={handleInputChange}
-                                    placeholder="Remolque" required />
+                                    placeholder="Remolque"/>
                             </Form.Group>
                         </Col>
                     </Row>
@@ -314,6 +320,22 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
                             </Form.Group>
                         </Col>
                     </Row>
+
+                    <hr />
+                    <hr />
+                    {/* --- Documento de carga --- */}
+                    <h6 className="text-muted mb-3">Documento de carga</h6>
+                    {archivoUrl ? (
+                        <p>
+                            <span className="text-success mr-2">Archivo subido</span>
+                            <Button variant="outline-primary" size="sm"
+                                href={archivoUrl} target="_blank" rel="noopener noreferrer">
+                                Ver archivo
+                            </Button>
+                        </p>
+                    ) : (
+                        <p className="text-muted">No hay archivo subido</p>
+                    )}
 
                     <hr />
 
