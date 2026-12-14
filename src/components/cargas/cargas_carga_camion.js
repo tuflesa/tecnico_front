@@ -218,12 +218,16 @@ const CargaPesar = ({ show, handleClose, cargaId, onActualizada, esAdminOficina 
     };
 
     return (
-        <Modal show={show} onHide={handleClose} size="lg" centered backdrop="static">
+        <Modal show={show} onHide={handleClose} size="lg" centered backdrop="static" className='modal-imprimir'>
             <Modal.Header closeButton>
                 <Modal.Title as="h5">Pesar carga</Modal.Title>
             </Modal.Header>
 
             <Modal.Body>
+                <div className="d-none d-print-block mb-3">
+                    <h4>Hoja de pesaje · Carga nº {datos.id}</h4>
+                    <small>Impreso: {new Date().toLocaleString('es-ES')}</small>
+                </div>
                 <Form id="form-editar-carga" onSubmit={actualizarDatos}>
 
                     {/* --- Datos generales (bloqueados) --- */}
@@ -408,8 +412,56 @@ const CargaPesar = ({ show, handleClose, cargaId, onActualizada, esAdminOficina 
                     </Form.Group>
                 </Form>
             </Modal.Body>
+            <style>{`
+            @media print {
+                @page { size: A4 portrait; margin: 10mm; }
+
+                body * { visibility: hidden; }
+                .modal-imprimir, .modal-imprimir * { visibility: visible; }
+
+                .modal-imprimir {
+                    position: absolute; left: 0; top: 0; width: 100%;
+                    overflow: visible !important;
+                    font-size: 9pt;
+                }
+                /* Ancho del "ticket": ajústalo a tu gusto (120mm, 140mm...) */
+                .modal-imprimir .modal-dialog {
+                    max-width: 130mm; width: 130mm;
+                    margin: 0 auto; display: block; min-height: 0;
+                }
+                .modal-imprimir .modal-content { border: none; }
+                .modal-imprimir .modal-body { padding: 0; }
+                .modal-imprimir .modal-footer,
+                .modal-imprimir .close { display: none !important; }
+                .modal-backdrop { display: none !important; }
+                .modal-imprimir .modal-dialog {
+                    max-width: 130mm; width: 130mm;
+                    margin: 40mm auto 0; display: block; min-height: 0;
+                }
+
+                /* En impresión el ancho de página es < 768px y las columnas md se apilan:
+                las forzamos a mantener su ancho */
+                .modal-imprimir .col-md-6 { flex: 0 0 50%; max-width: 50%; }
+                .modal-imprimir .col-md-4 { flex: 0 0 33.3333%; max-width: 33.3333%; }
+
+                /* Compactar */
+                .modal-imprimir h4 { font-size: 13pt; margin-bottom: 2mm; }
+                .modal-imprimir h6 { font-size: 9pt; margin-bottom: 1mm !important; }
+                .modal-imprimir hr { margin: 2mm 0; }
+                .modal-imprimir .form-group { margin-bottom: 1.5mm; }
+                .modal-imprimir label { font-size: 8pt; margin-bottom: 0; color: #555; }
+                .modal-imprimir .form-control {
+                    font-size: 9pt; height: auto; padding: 0;
+                    border: none; border-bottom: 1px solid #ccc; border-radius: 0;
+                    background: transparent;
+                    -webkit-appearance: none; appearance: none;
+                }
+                .modal-imprimir textarea.form-control { min-height: 12mm; }
+            }
+            `}</style>
 
             <Modal.Footer>
+                <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>
                 <Button variant="warning" onClick={handleClose}>Cancelar</Button>
                 <Button variant="info" type="submit" form="form-editar-carga">Guardar</Button>
             </Modal.Footer>
