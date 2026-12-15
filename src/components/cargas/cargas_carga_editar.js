@@ -167,6 +167,17 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
             else if (cambios.situacion === PREVISTO || cambios.situacion === SITUACION_NA || cambios.situacion === PARA_CARGAR) {
                 // Si volvemos a elegir una situación distinta a terminado o formazado, se borra la fecha de salida
                 cambios.fecha_salida = null;
+                if (cambios.situacion === SITUACION_NA || cambios.situacion === PARA_CARGAR) {
+                    // Si venía de Terminado/Forzado vuelve a entrar ahora, así que nueva fecha y hora de entrada.
+                    // Si no, se conserva la que ya tenía y se rellena solo si estaba vacía
+                    cambios.fecha_entrada = yaFinal ? fechaHoy : (datos.fecha_entrada || fechaHoy);
+                    cambios.hora_entrada  = yaFinal ? horaAhora : (datos.hora_entrada  || horaAhora);
+                }
+                if (cambios.situacion === PREVISTO) {
+                    // Si tenemos previsto tanto la fecha de entrada como la de salida debe de ser null
+                    cambios.fecha_entrada = null;
+                    cambios.hora_entrada  = null;
+                };
             }
         }
         else if (yaFinal) {
