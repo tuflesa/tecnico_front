@@ -4,7 +4,7 @@ import axios from 'axios';
 import { useCookies } from 'react-cookie';
 import { BACKEND_SERVER } from '../../constantes';
 
-// parecido a carga_camión pero este es el del lápiz de oficinas con más campos habilitados
+// parecido a carga_camión pero este es el del lápiz de oficinas con más campos habilitados y de momento no se pesa
 
 const datosIniciales = {
     id: null,
@@ -22,6 +22,7 @@ const datosIniciales = {
     fecha_salida: '',
     observaciones: '',
     documento_carga: false,
+    situacion: '',
 };
 
 const textoError = (err) => {
@@ -46,15 +47,17 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
     const [token] = useCookies(['tec-token']);
     const [empresas, setEmpresas] = useState([]);
     const [agencias, setAgencias] = useState([]);
+    const [situaciones, setSituaciones] = useState([]);
     const [datos, setDatos] = useState(datosIniciales);
     const [error, setError] = useState(null);
-    const [original, setOriginal] = useState({ tara: '', bruto: '' });
+    const [original, setOriginal] = useState({ tara: '', bruto: '', situacion: '' });
 
     const [archivoUrl, setArchivoUrl] = useState(null);
+    const [situaciones_finales, setSituaciones_finales] = useState(null);
 
     const headers = { 'Authorization': `token ${token['tec-token']}` };
 
-    // Listas de empresas y agencias (una sola vez)
+    // Listas de empresas y agencias y situaciones (una sola vez)
     useEffect(() => {
         axios.get(BACKEND_SERVER + '/api/estructura/empresa/', { headers })
         .then(res => setEmpresas(res.data))
@@ -62,6 +65,14 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
 
         axios.get(BACKEND_SERVER + '/api/cargas/agencia/', { headers })
         .then(res => setAgencias(res.data))
+        .catch(err => console.log(err));
+
+        axios.get(BACKEND_SERVER + '/api/cargas/situacion/', { headers })
+        .then(res => setSituaciones(res.data))
+        .catch(err => console.log(err));
+
+        axios.get(BACKEND_SERVER + '/api/cargas/situacion/?estado=2', { headers })
+        .then(res => setSituaciones_finales(res.data))
         .catch(err => console.log(err));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token]);
@@ -90,11 +101,13 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
                 bruto: Number.isInteger(parseInt(d.bruto)) ? d.bruto : '',
                 fecha_salida: d.fecha_salida ?? '',
                 observaciones: d.observaciones ?? '',
-                documento_carga: d.archivo ? true : false
+                documento_carga: d.archivo ? true : false,
+                situacion:d.situacion?d.situacion:'',
             });
             setOriginal({
                 tara: Number.isInteger(parseInt(d.tara)) ? d.tara : '',
-                bruto: Number.isInteger(parseInt(d.bruto)) ? d.bruto : ''
+                bruto: Number.isInteger(parseInt(d.bruto)) ? d.bruto : '',
+                situacion: d.situacion ?? ''
             });
             setArchivoUrl(d.archivo ? urlArchivo(d.archivo) : null);
         })
@@ -122,6 +135,10 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
         const taraNueva = datos.tara !== '' && original.tara === '';
         const brutoNuevo = datos.bruto !== '' && original.bruto === '';
 
+        const idsFinales = situaciones_finales.map(s => s.id);
+        const situacionCambiada = datos.situacion !== '' && String(datos.situacion) !== String(original.situacion);
+        const yaFinal = idsFinales.includes(parseInt(original.situacion));
+
         const cambios = {
             empresa: datos.empresa,
             cliente: datos.cliente,
@@ -136,12 +153,27 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
             bruto: datos.bruto !== '' ? datos.bruto : null,
             fecha_salida: datos.fecha_salida || (brutoNuevo ? ahora.toISOString() : null),
             observaciones: datos.observaciones,
-            vehiculo_validado: vehiculoCompleto
+            vehiculo_validado: vehiculoCompleto,
+            situacion: datos.situacion,
         };
 
+        if (situacionCambiada) {
+            // Elegida a mano, manda sobre la lógica automática
+            cambios.situacion = parseInt(datos.situacion);
+            // Estado Terminados (Terminado, Forzado) ponemos fecha de salida = ahora
+            if (idsFinales.includes(cambios.situacion)) {
+                cambios.fecha_salida = ahora.toISOString();
+            }
+            else if (cambios.situacion === PREVISTO || cambios.situacion === SITUACION_NA || cambios.situacion === PARA_CARGAR) {
+                // Si volvemos a elegir una situación distinta a terminado o formazado, se borra la fecha de salida
+                cambios.fecha_salida = null;
+            }
+        }
+        else if (yaFinal) {
+            // Ya estaba terminada y no se ha tocado, se deja igual
+        }
         // Si se apuntan tara y bruto a la vez, manda el bruto (el paso más avanzado)
-        // Los distintos estados en que podemos estar o pasar según los datos que tengamos introducidos.
-        if (taraNueva && datos.documento_carga === true && cambios.matricula && cambios.remolque) cambios.situacion = PARA_CARGAR;
+        else if (taraNueva && datos.documento_carga === true && cambios.matricula && cambios.remolque) cambios.situacion = PARA_CARGAR;
         else if (brutoNuevo && cambios.tara && cambios.matricula && cambios.remolque && datos.documento_carga) cambios.situacion = SITUACION_PEND_DOCUMENTACION;
         else if (cambios.bruto && cambios.tara && cambios.matricula && cambios.remolque && datos.documento_carga) cambios.situacion = SITUACION_PEND_DOCUMENTACION;
         else if (cambios.tara && cambios.matricula && cambios.remolque && !cambios.bruto && datos.documento_carga) cambios.situacion = PARA_CARGAR;
@@ -338,6 +370,18 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
                     )}
 
                     <hr />
+                    {/* --- Desplegable de situaciones --- */}
+                    <Col md={6}>
+                        <Form.Group controlId="ce_situacion">
+                            <Form.Label>Situación</Form.Label>
+                            <Form.Control as="select" name="situacion"
+                                value={datos.situacion} onChange={handleInputChange}>
+                                {situaciones.map(s => (
+                                    <option key={s.id} value={s.id}>{s.nombre_situacion}</option>
+                                ))}
+                            </Form.Control>
+                        </Form.Group>
+                    </Col>
 
                     {/* --- Observaciones --- */}
                     <Form.Group controlId="ce_observaciones">

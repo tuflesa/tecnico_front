@@ -11,7 +11,8 @@ export const SITUACION = {
     NA: 'n.a.',
     OK: 'ok',
     ENTREGA: 'pendiente documentacion',
-    TERMINADO: 'terminado'
+    TERMINADO: 'terminado',
+    FORZADO: 'forzado',
 };
 
 export const ID_SITUACION_ENTREGA = 4;   // "Pendiente Documentación", lo hacemos separado para quitar esta situación de Báscula y Almacén
