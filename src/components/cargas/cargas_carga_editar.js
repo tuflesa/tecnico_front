@@ -177,6 +177,7 @@ const CargaEditar = ({ show, handleClose, cargaId, onActualizada }) => {
                     // Si tenemos previsto tanto la fecha de entrada como la de salida debe de ser null
                     cambios.fecha_entrada = null;
                     cambios.hora_entrada  = null;
+                    cambios.tara = null;
                 };
             }
         }
