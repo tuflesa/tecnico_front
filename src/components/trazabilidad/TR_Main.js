@@ -31,7 +31,6 @@ const TR_Main = () => {
               }
         })
         .then( res => {
-            // console.log(res.data);
             setEmpresas(res.data);
         })
         .catch( err => {
@@ -54,10 +53,8 @@ const TR_Main = () => {
     },[token, empresa]);
 
     useEffect(()=>{
-        console.log('datos acumulador', acuId)
         if(acuId){
             const acu = acumuladores.filter(a => a.id==acuId)[0];
-            console.log('acu', acu);
             if (acu) {
                 setAcumulador(acu);
             }
@@ -69,7 +66,6 @@ const TR_Main = () => {
 
     useEffect(()=>{
         if (acumulador) {
-            console.log('acumulador',acumulador);
             if (acumulador.of_activa) {
                 leerFlejesTecnicoDB();
                 // leerEstadoPLC();
@@ -85,49 +81,25 @@ const TR_Main = () => {
     },[acumulador])
 
     useEffect(()=>{
-        // console.log('filtro. ', filtro);
         leerFlejesTecnicoDB()
     },[filtro]);
-
-    // useEffect(()=>{
-    //     if (flejesAcumulador && acumulador && flejesAcumulador.length>0) {
-    //         if (acumulador.of_activa != flejesAcumulador[0].of) {
-    //             console.log('Cambio de of ...');
-    //             axios.get(BACKEND_SERVER + `/api/trazabilidad/acumuladores/${acuId}`,{ 
-    //                 headers: {
-    //                     'Authorization': `token ${token['tec-token']}`
-    //                 }
-    //             })
-    //             .then( res => { 
-    //                 setAcumulador(res.data);
-    //             })
-    //             .catch( err => {
-    //                 console.log(err);
-    //             });
-    //         }
-    //     }
-    // }, [flejesAcumulador]);
 
     useEffect(()=>{
         if (PLC_status) {
             if(PLC_status.fleje_actual.of != acumulador.of_activa) {
-                console.log('cambio de of');
-                console.log('PLC of activa: ', PLC_status.fleje_actual.of);
-                console.log('Acumulador of activa: ', acumulador.of_activa);
                 axios.get(BACKEND_SERVER + `/api/trazabilidad/acumuladores/${acumulador.id}`,{ 
                     headers: {
                         'Authorization': `token ${token['tec-token']}`
                     }
                 })
                 .then( res => {
-                    // console.log(acumulador);
                     setAcumulador(res.data);
                 })
                 .catch( err => {
                     console.log(err);
                 });
             }
-            else console.log('misma of');
+            // else console.log('misma of');
         }
     },[PLC_status]);
 
@@ -162,9 +134,6 @@ const TR_Main = () => {
     }
 
     const leerFlejesTecnicoDB = () => {
-        // console.log('lee tecnico DB');
-        // console.log('acu', acumulador);
-        // console.log('filtro: ', filtro);
         acumulador&&axios.get(BACKEND_SERVER + `/api/trazabilidad/flejesLista/?acumulador=${acumulador.id}&finalizada=${filtro.finalizado}&of=${filtro.of}`,{ 
             headers: {
                 'Authorization': `token ${token['tec-token']}`
@@ -173,7 +142,6 @@ const TR_Main = () => {
         .then( res => {
             const flejes_OF_actual = res.data.filter(f => f.of == acumulador.of_activa).sort((a, b) => a.pos - b.pos);
             const flejes_OF_next = res.data.filter(f => f.of != acumulador.of_activa).sort((a, b) => a.pos - b.pos);
-            console.log('Flejes: ', flejes_OF_actual.concat(flejes_OF_next));
             setFlejesAcumulador(flejes_OF_actual.concat(flejes_OF_next));
         })
         .catch( err => {
@@ -189,9 +157,7 @@ const TR_Main = () => {
               }
         })
         .then( res => {
-            // console.log(res.data);
-            const flejes = res.data.filter(f => f.maquina_siglas == acumulador.maquina_siglas || f.maquina_siglas == acumulador.maquila_siglas).sort((a, b) => a.pos - b.pos);;
-            // console.log(flejes);
+            const flejes = res.data.filter(f => f.maquina_siglas == acumulador.maquina_siglas || f.maquina_siglas == acumulador.maquila_siglas).sort((a, b) => a.pos - b.pos);
             setFlejesDB(flejes);
         })
         .catch( err => {
@@ -200,15 +166,12 @@ const TR_Main = () => {
     }
 
     const leerEstadoPLC = () => {
-        console.log(acumulador);
-        acumulador&&acumulador.ip&&console.log(acumulador.ip);
         acumulador&&acumulador.ip&&axios.get(BACKEND_SERVER + `/api/trazabilidad/leerEstadoPLC/?acu_id=${acumulador.id}`,{ 
             headers: {
                 'Authorization': `token ${token['tec-token']}`
             }
         })
         .then( res => {
-            console.log(res.data);
             setPLC_status(res.data);
         })
         .catch( err => {

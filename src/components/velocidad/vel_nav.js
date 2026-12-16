@@ -55,8 +55,18 @@ const VelNavBar = () => {
                                     </div>
                                 :''}
                                 {ver_trazabilidad?
-                                    <NavDropdown.Item href="/trazabilidad/main">Trazabilidad</NavDropdown.Item>
-                                :''}
+                                    <div className="dropdown-submenu">
+                                        <NavDropdown.Item className="dropdown-toggle">Trazabilidad</NavDropdown.Item>
+                                        <ul className="dropdown-menu">
+                                            <li>
+                                                <NavDropdown.Item href="/trazabilidad/flejes">Flejes</NavDropdown.Item>
+                                            </li>
+                                            <li>
+                                                <NavDropdown.Item href="/trazabilidad/paquetes">Paquetes</NavDropdown.Item>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                    :''}
                             </NavDropdown>
                         </Nav>
                         <Navbar.Text className="mr-4">

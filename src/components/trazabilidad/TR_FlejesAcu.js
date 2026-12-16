@@ -1,26 +1,16 @@
-import React, {useState, useEffect} from 'react';
-import axios from 'axios';
-import { Button, Row, Col, Form, Table} from 'react-bootstrap';
-import { useCookies } from 'react-cookie';
-import { BACKEND_SERVER } from '../../constantes';
+import React, {useState} from 'react';
+import { Form, Table} from 'react-bootstrap';
 
 const FlejesAcu = ({Flejes}) => {
-    const [token] = useCookies(['tec-token']);
 
     const [flejeSeleccionado, setFlejeSeleccionado] = useState(null);
 
     const handleChange = (event) =>{
-        // console.log(Acumulador);
         const fid = event.target.id; 
-        // console.log('fid', fid);
         const fs = Flejes.filter(f => f.idProduccion == fid)[0];
         console.log(fs.tubos);
         setFlejeSeleccionado(fs);
     }
-
-    // useEffect(()=>{
-    //     console.log(Flejes);
-    // },[])
 
     return (
         <Table striped bordered hover>
